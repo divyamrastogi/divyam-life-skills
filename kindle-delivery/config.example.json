@@ -1,5 +1,8 @@
 {
-  "kindle_email": "REPLACE_WITH_HER_KINDLE@kindle.co.uk",
-  "sender_account": "divyamsuperb@gmail.com",
+  "kindle_emails": {
+    "divyams-kindle": "name1@kindle.com",
+    "deekshas-kindle": "name2@kindle.com"
+  },
+  "sender_account": "the-approved-gmail@gmail.com",
   "inbox": "~/kindle-inbox"
 }

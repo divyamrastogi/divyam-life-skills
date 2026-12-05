@@ -1,6 +1,6 @@
 ---
 name: kindle-delivery
-description: Send EPUB (and PDF/DOC/TXT) books straight to Deeksha's Kindle via Amazon Send-to-Kindle email using the gog Gmail CLI. Use when Deeksha shares a book list or says "send to my Kindle" — no manual middleman needed.
+description: Send EPUB (and PDF/DOC/TXT) books to every household Kindle via Amazon Send-to-Kindle email using the gog Gmail CLI. Use when Deeksha says "send to kindle" — DEFAULT IS ALL DEVICES (her rule), or --only to target specific ones.
 user-invokable: true
 args:
   - name: paths
@@ -8,50 +8,50 @@ args:
     required: false
 ---
 
-# Kindle Delivery — direct Send-to-Kindle
+# Kindle Delivery — Send-to-Kindle, all devices
 
-Sends book files to Deeksha's Kindle by emailing them to the Kindle's
-`@kindle.com` address from the approved Gmail account via `gog`. Replaces the
-manual "ask Divyam to download and forward" loop.
+Emails book files to every registered Kindle address via `gog` Gmail. Deeksha's
+standing rule (5 Dec 2026): **"send to kindle" means send to ALL devices** —
+every address in `config.json → kindle_emails` (Divyam's Kindles, Android
+devices, iPhone, and Deeksha's Kindle). No manual middleman.
 
-## One-time setup (already done unless noted)
+## Setup facts
 
-1. **Sending account:** `gog` is OAuth'd as `divyamsuperb@gmail.com` (default).
-2. **Approved sender:** that Gmail address must be on Deeksha's Amazon UK
-   account → *Manage Your Content and Devices → Preferences → Personal
-   Document Settings → Approved Personal Document E-mail List*. Amazon
-   silently rejects sends from unapproved addresses.
-3. **Kindle email:** `config.json` → `kindle_email` (found in the same
-   Personal Document Settings screen, e.g. `deeksha_xyz@kindle.co.uk`).
+- **Sending account:** `gog` OAuth'd as `divyamsuperb@gmail.com` (default).
+- **Approval:** that address must be on the Amazon account's *Approved
+  Personal Document E-mail List* (Manage Your Content & Devices → Preferences
+  → Personal Document Settings). The 7 device addresses also live on that
+  screen. Unapproved senders get silently rejected; the rejection email lands
+  in the Gmail inbox.
+- **All 7 addresses share one Amazon account**, so one approval covers every device.
 
 ## Workflow
 
 ### 1. Collect the files
-Books arrive as EPUB paths/folders (however they were sourced — purchases,
-library loans, or files the household already has). Default drop-folder:
+Books arrive as EPUB paths/folders (sourcing stays with humans — purchases,
+library, or files the household already has). Default drop-folder:
 `~/kindle-inbox/`. Amazon accepts EPUB (preferred), PDF, DOC/DOCX, TXT, RTF,
-HTML, JPEG/PNG. Max 50 MB per file; batch sends one email per file.
+HTML, JPEG/PNG. Max 50 MB per file.
 
-### 2. Send
+### 2. Send — ALL devices by default
 ```bash
 bash scripts/send_to_kindle.sh <file-or-folder> [more...]
+bash scripts/send_to_kindle.sh --only deekshas-kindle ~/kindle-inbox/book.epub
 ```
-- Reads `config.json` for `kindle_email` + `sender_account`.
-- Validates each file (extension, size ≤ 50 MB, exists).
-- Emails each file separately: `gog gmail send --to <kindle> --attach <file>
-  --subject "Kindle delivery: <name>" --body-file -` (Amazon ignores subject/body).
-- Files arrive on the Kindle within ~5 minutes while it's connected to wifi.
+- No files given → sends everything in the inbox folder.
+- One email per file **per device**; validation filters unsupported/too-big files.
+- Documents arrive on each device within ~5 min (wifi on).
 
-### 3. Report
-List what was sent and what was skipped (unsupported type, too big, missing).
-Failed sends usually mean the sender isn't approved (step 2 of setup) —
-check the rejection email in the sender's Gmail inbox for the reason.
+### 3. Verify
+Amazon emails a delivery receipt (or rejection) per device to the sender
+inbox — check with `gog gmail search 'from:amazon newer_than:1d'`. A failing
+send almost always means the sender isn't approved.
 
 ## Guardrails
-- Never put the Kindle address or Gmail address in chat logs — they live in config.json.
+- Never paste the Kindle/Gmail addresses into chat logs — they live in config.json.
 - Source books legitimately (purchase/library/public domain); this skill only
   DELIVERS files that already exist on disk.
-- Identical filename sent twice = duplicate on Kindle. Check the Kindle
-  library / the sender's Gmail "Kindle delivery" thread before re-sending.
+- Same filename to the same device twice = duplicate in its library. Check
+  before re-sending (receipts in Gmail show history).
 - If `gog auth` fails, follow the gog skill's setup flow — never ask for
   passwords or tokens in chat.

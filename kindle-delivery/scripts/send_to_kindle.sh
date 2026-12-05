@@ -1,64 +1,92 @@
 #!/usr/bin/env bash
-# kindle-delivery — send books to Deeksha's Kindle via Send-to-Kindle email (gog Gmail CLI)
-# Usage: bash scripts/send_to_kindle.sh <file-or-folder> [more...]
-#        (no args = send everything in the inbox folder from config.json)
+# kindle-delivery — send books to ALL household Kindle devices via Send-to-Kindle email (gog Gmail CLI)
+# Usage: bash scripts/send_to_kindle.sh [--only name1,name2] <file-or-folder> [more...]
+#        (no files = send everything in the inbox folder from config.json)
+#        Default: sends to EVERY device in config.json (Deeksha's rule: "send to all")
 set -euo pipefail
 
 SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CONFIG="$SKILL_DIR/config.json"
-[ -f "$CONFIG" ] || { echo "❌ No config.json — copy config.example.json and fill kindle_email"; exit 1; }
+[ -f "$CONFIG" ] || { echo "❌ No config.json — copy config.example.json and fill in device addresses"; exit 1; }
 
-eval "$(python3 - "$CONFIG" <<'PY'
-import json, sys, shlex
-c = json.load(open(sys.argv[1]))
-print(f"KINDLE={shlex.quote(c['kindle_email'])}")
-print(f"SENDER={shlex.quote(c.get('sender_account',''))}")
-print(f"INBOX={shlex.quote(c.get('inbox','~/kindle-inbox'))}")
-PY
-)"
+SENDER="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("sender_account",""))' "$CONFIG")"
+INBOX="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("inbox","~/kindle-inbox"))' "$CONFIG")"
 
 GOG_ACCT=()
-[ -n "$SENDER" ] && GOG_ACCT=(--account "$SENDER")
+if [ -n "$SENDER" ]; then GOG_ACCT=(--account "$SENDER"); fi
 
-# collect files
+# parse args
+ONLY=""
 declare -a FILES=()
-if [ "$#" -eq 0 ]; then
-  INBOX="${INBOX/#\~/$HOME}"
-  [ -d "$INBOX" ] && while IFS= read -r f; do FILES+=("$f"); done < <(find "$INBOX" -type f ! -name ".*" | sort)
-else
-  for arg in "$@"; do
-    arg="${arg/#\~/$HOME}"
-    if [ -d "$arg" ]; then
-      while IFS= read -r f; do FILES+=("$f"); done < <(find "$arg" -type f ! -name ".*" | sort)
-    else
-      FILES+=("$arg")
-    fi
-  done
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --only) ONLY="$2"; shift 2 ;;
+    -h|--help) echo "Usage: send_to_kindle.sh [--only device-name,device-name2] <file-or-folder> [more...]"; exit 0 ;;
+    *) FILES+=("$1"); shift ;;
+  esac
+done
+
+# no files given -> inbox folder
+if [ "${#FILES[@]}" -eq 0 ]; then
+  INBOX_X="${INBOX/#\~/$HOME}"
+  if [ -d "$INBOX_X" ]; then
+    while IFS= read -r f; do FILES+=("$f"); done < <(find "$INBOX_X" -type f ! -name ".*" | sort)
+  fi
 fi
+if [ "${#FILES[@]}" -eq 0 ]; then echo "📚 No book files found (args or inbox: $INBOX)"; exit 0; fi
 
-[ "${#FILES[@]}" -gt 0 ] || { echo "📚 No book files found (args or inbox: $INBOX)"; exit 0; }
+# build target list from config (name<TAB>email)
+TARGETS_TMP="$(mktemp)"
+trap 'rm -f "$TARGETS_TMP"' EXIT
+python3 -c 'import json,sys
+c = json.load(open(sys.argv[1]))
+for k, v in c.get("kindle_emails", {}).items():
+    print(k + "\t" + v)' "$CONFIG" > "$TARGETS_TMP"
 
-OK=0; SKIP=0
+declare -a NAMES=()
+declare -a EMAILS=()
+while IFS=$'\t' read -r name email; do
+  if [ -n "$ONLY" ]; then
+    case ",$ONLY," in *",${name},"*) ;; *) continue ;; esac
+  fi
+  NAMES+=("$name")
+  EMAILS+=("$email")
+done < "$TARGETS_TMP"
+
+if [ "${#EMAILS[@]}" -eq 0 ]; then echo "❌ No matching Kindle targets for --only='$ONLY'"; exit 1; fi
+echo "🎯 Devices (${#EMAILS[@]}): ${NAMES[*]}"
+echo ""
+
+OK=0
+FAIL=0
 EXT_RE='\.(epub|pdf|docx?|txt|rtf|html?|jpe?g|png)$'
 MAX=$((50*1024*1024))
 
 for f in "${FILES[@]}"; do
   name="$(basename "$f")"
-  if [ ! -f "$f" ]; then echo "⏭ skip (missing): $name"; SKIP=$((SKIP+1)); continue; fi
-  if ! echo "$name" | grep -iqE "$EXT_RE"; then echo "⏭ skip (unsupported type): $name"; SKIP=$((SKIP+1)); continue; fi
-  size=$(stat -f %z "$f" 2>/dev/null || echo 0)
-  if [ "$size" -gt "$MAX" ]; then echo "⏭ skip (>50MB): $name"; SKIP=$((SKIP+1)); continue; fi
-  echo "📨 sending: $name → $KINDLE"
-  if gog gmail send "${GOG_ACCT[@]}" --to "$KINDLE" \
-      --subject "Kindle delivery: $name" \
-      --attach "$f" \
-      --body-file - <<'EOF'
+  f="${f/#\~/$HOME}"
+  if [ ! -f "$f" ]; then echo "⏭ skip (missing): $name"; continue; fi
+  if ! echo "$name" | grep -iqE "$EXT_RE"; then echo "⏭ skip (unsupported type): $name"; continue; fi
+  size="$(stat -f %z "$f" 2>/dev/null || echo 0)"
+  if [ "$size" -gt "$MAX" ]; then echo "⏭ skip (>50MB): $name"; continue; fi
+
+  for i in "${!EMAILS[@]}"; do
+    email="${EMAILS[$i]}"
+    target="${NAMES[$i]}"
+    printf "📨 %-22s → %s\n" "$name" "$target"
+    if gog gmail send "${GOG_ACCT[@]+"${GOG_ACCT[@]}"}" --to "$email" \
+        --subject "Kindle delivery: $name" \
+        --attach "$f" \
+        --body-file - <<'EOF'
 Sent by the kindle-delivery skill (OpenClaw). Amazon ignores this text.
 EOF
-  then OK=$((OK+1)); echo "✅ sent: $name"
-  else echo "❌ FAILED: $name (check approval of sender in Amazon Personal Document Settings)"; SKIP=$((SKIP+1)); fi
+    then OK=$((OK+1))
+    else FAIL=$((FAIL+1)); echo "   ❌ FAILED to $target — check Amazon approved-sender rejection email in the Gmail inbox"
+    fi
+  done
 done
 
 echo ""
-echo "📚 Done — sent: $OK, skipped/failed: $SKIP"
-[ "$OK" -gt 0 ] && echo "Books usually appear on the Kindle within ~5 minutes (wifi on). Check Amazon's rejection email in the Gmail inbox if any failed."
+echo "📚 Done — sends: $OK, failed: $FAIL"
+if [ "$OK" -gt 0 ]; then echo "Books usually appear on each device within ~5 min (wifi on). Amazon also emails a confirmation/receipt per device to the sender inbox."
+fi
