@@ -74,12 +74,8 @@ for f in "${FILES[@]}"; do
     email="${EMAILS[$i]}"
     target="${NAMES[$i]}"
     printf "📨 %-22s → %s\n" "$name" "$target"
-    if gog gmail send "${GOG_ACCT[@]+"${GOG_ACCT[@]}"}" --to "$email" \
-        --subject "Kindle delivery: $name" \
-        --attach "$f" \
-        --body-file - <<'EOF'
-Sent by the kindle-delivery skill (OpenClaw). Amazon ignores this text.
-EOF
+    MAILPY="$SKILL_DIR/../gmail-direct/scripts/mail.py"
+    if python3 "$MAILPY" send "$email" "Kindle delivery: $name" "Sent by the kindle-delivery skill (OpenClaw). Amazon ignores this text." "$f"
     then OK=$((OK+1))
     else FAIL=$((FAIL+1)); echo "   ❌ FAILED to $target — check Amazon approved-sender rejection email in the Gmail inbox"
     fi

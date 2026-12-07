@@ -28,6 +28,14 @@ python3 scripts/parse_statements.py --paths <pdf-or-folder ...>
   paid-out/paid-in/balance; validated by balance walk == ClosingBalance and
   sums == Payments In/Out box).
 - A statement that fails validation raises — investigate, don't skip.
+- Statements received via WhatsApp arrive staged at
+  `~/clawd/media/inbound/openclaw-staged-<uuid>/input-<name>.pdf` with a
+  generic filename that `detect()` cannot match (raises `Cannot detect
+  provider`). Verified fix: copy the PDF into the matching
+  `statements_root/<Source folder>/` as
+  `29_<Mon>_<YYYY>_-_28_<Mon>_<YYYY>.pdf` (Amex/HSBC periods run the
+  29th→28th) — this archives the statement where the household keeps them
+  and makes `detect()` match the folder. The parser then proceeds normally.
 - Output JSON: `new` = transactions not yet in the ledger (direction `cr`
   true = money in / refund).
 

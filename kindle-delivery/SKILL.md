@@ -55,3 +55,6 @@ send almost always means the sender isn't approved.
   before re-sending (receipts in Gmail show history).
 - If `gog auth` fails, follow the gog skill's setup flow — never ask for
   passwords or tokens in chat.
+
+## Delivery transport (rewired 2026-12-07)
+Sends go through the gmail-direct SMTP app password (`mail.py send`) — **no `gog` OAuth**, so no weekly Google re-auth. Amazon must have divyamsuperb@gmail.com on each Kindle's approved-sender list (unchanged).
