@@ -1,0 +1,6 @@
+# Local secrets — NEVER commit (repo is PUBLIC: github.com/divyamrastogi/divyam-life-skills)
+credentials.local.json
+*.local.json
+*.secret
+.env
+.env.*
