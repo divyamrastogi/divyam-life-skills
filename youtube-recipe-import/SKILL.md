@@ -128,6 +128,20 @@ Recipe NNN:
 
 ### Step 6 — Apply to Local + Remote
 
+**First, the step gate (required for every recipe, pasted text included).** Cook Mode shows one step per slide. The gate refuses crowded steps (over 220 characters or more than 4 actions), a long wait mixed with hands-on work, and amounts in the text:
+```bash
+GATE=$(mktemp -d) && git -C ~/projects/souschef fetch -q origin main \
+  && git -C ~/projects/souschef archive origin/main scripts/recipe_import scripts/recipe_rewrite worker/ahaara_import | tar -x -C "$GATE" \
+  && python3 "$GATE/scripts/recipe_import/check_steps.py" ~/projects/souschef/supabase/seed_<recipe-slug>_<NNN>.sql
+```
+- `OK` → apply the seed below.
+- `REFUSED` → split the steps it names in the seed file and run it again. **Do not apply the seed, and do not reword a step just to get under the limit.**
+- `CANNOT CHECK`, or the command fails → do not import; tell Divyam.
+
+After applying to remote, check what the app will show: `python3 "$GATE/scripts/recipe_import/check_steps.py" --live <recipe-slug>` must also say `OK`.
+
+Put everything the cook must know in the step text: the app does not show `tip`.
+
 **Local:**
 ```bash
 psql postgresql://postgres:postgres@127.0.0.1:54322/postgres \

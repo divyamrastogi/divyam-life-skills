@@ -1,6 +1,6 @@
 ---
 name: recipe-video-import
-description: "Auto-import recipes from any video link (Instagram reel, YouTube video/short, or direct MP4) into the Ahaara Supabase database. NO NEED TO ASK — when Divyam sends a recipe video link in any chat, immediately import it. Detects source type, extracts transcript + frames, parses ingredients & steps, generates migration SQL, commits. Use whenever Divyam sends a food/recipe video link."
+description: "Auto-import recipes from any video link (Instagram reel, YouTube video/short, or direct MP4) into the Ahaara Supabase database. NO NEED TO ASK — when Divyam sends a recipe video link in any chat, immediately import it. Detects source type, extracts transcript + frames, parses ingredients & steps, generates migration SQL, commits. Use whenever Divyam sends a food/recipe video link, or anyone pastes a recipe as text to add to Ahaara."
 ---
 
 # Recipe Video Import — Ahaara
@@ -15,6 +15,8 @@ Unified skill to import recipes from **any video source** into the Ahaara (SousC
 - YouTube videos & Shorts (`youtube.com`, `youtu.be`)
 - Instagram Reels (`instagram.com/reel/...`)
 - Direct video URLs (`.mp4`, `.mov`)
+
+- **Recipe text pasted into a chat** (WhatsApp, notes): skip Steps 1–2 and start at Step 3 with the pasted text. Every later step still applies, the step gate in Step 7 included.
 
 **Shared references** (from youtube-recipe-import skill):
 - Schema + SQL patterns: `~/clawd/skills/youtube-recipe-import/references/schema.md`
@@ -158,6 +160,20 @@ Recipe NNN (3-digit, zero-padded):
 ---
 
 ### Step 7 — Apply to Local + Remote
+
+**First, the step gate (required for every recipe, pasted text included).** Cook Mode shows one step per slide. The gate refuses crowded steps (over 220 characters or more than 4 actions), a long wait mixed with hands-on work, and amounts in the text:
+```bash
+GATE=$(mktemp -d) && git -C ~/projects/souschef fetch -q origin main \
+  && git -C ~/projects/souschef archive origin/main scripts/recipe_import scripts/recipe_rewrite worker/ahaara_import | tar -x -C "$GATE" \
+  && python3 "$GATE/scripts/recipe_import/check_steps.py" ~/projects/souschef/supabase/seed_<recipe-slug>_<NNN>.sql
+```
+- `OK` → apply the seed below.
+- `REFUSED` → split the steps it names in the seed file and run it again. **Do not apply the seed, and do not reword a step just to get under the limit.**
+- `CANNOT CHECK`, or the command fails → do not import; tell Divyam.
+
+After applying to remote, check what the app will show: `python3 "$GATE/scripts/recipe_import/check_steps.py" --live <recipe-slug>` must also say `OK`.
+
+Put everything the cook must know in the step text: the app does not show `tip`.
 
 **Local:**
 ```bash
