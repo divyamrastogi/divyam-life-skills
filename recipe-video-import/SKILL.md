@@ -16,7 +16,7 @@ Unified skill to import recipes from **any video source** into the Ahaara (SousC
 - Instagram Reels (`instagram.com/reel/...`)
 - Direct video URLs (`.mp4`, `.mov`)
 
-- **Recipe text pasted into a chat** (WhatsApp, notes): skip Steps 1–2 and start at Step 3 with the pasted text. Every later step still applies, the step gate in Step 7 included.
+- **Recipe text pasted into a chat** (WhatsApp, notes): skip Steps 1–2 and start at Step 3 with the pasted text. Put who sent it in the `-- Source:` header. With no link, leave `source_url` NULL (never invent one), skip the cover in Step 9 and report "needs photo". Every other step applies, the step gate in Step 7 included.
 
 **Shared references** (from youtube-recipe-import skill):
 - Schema + SQL patterns: `~/clawd/skills/youtube-recipe-import/references/schema.md`
