@@ -1,12 +1,12 @@
 ---
 name: ahaara-recipe-audit
-description: "Audit existing Ahaara recipes for source compliance and quality. Use when Divyam asks to verify recipe sources, clean up unlisted recipes, remove low-quality/single-step recipes, check step descriptions for hardcoded amounts (step-data contract), or do a batch check. Deletes recipes that are NOT from the 3 approved sources OR are too thin/incomplete to be useful; step-contract violations are flagged for cleanup, not deleted."
+description: "Audit existing Ahaara recipes for source compliance and quality. Use when Divyam asks to verify recipe sources, clean up unlisted recipes, remove low-quality/single-step recipes, check step descriptions for hardcoded amounts (step-data contract), or do a batch check. Deletes recipes that are NOT from an approved source OR are too thin/incomplete to be useful; step-contract violations are flagged for cleanup, not deleted."
 ---
 
 # Ahaara Recipe Source & Quality Audit
 
 Audits recipes in the DB on two criteria and deletes those that fail either:
-1. **Source:** must be from one of the 3 approved sites
+1. **Source:** must be from one of the approved sites
 2. **Quality:** must be detailed enough to be genuinely useful (not single-step stubs)
 
 Plus one **non-destructive** check:
@@ -23,7 +23,7 @@ A recipe is considered **too thin** (flag for delete + re-import) if:
 These are typically old stub imports that were never fleshed out. **Delete them and re-import from a listed source** if Divyam wants that recipe in the DB.
 
 If a thin recipe is found:
-1. Check if a proper version exists on one of the 3 listed sources
+1. Check if a proper version exists on one of the listed sources
 2. If yes → delete the thin version, re-import the full one
 3. If no → delete and tell Divyam it's not available on any listed source
 
@@ -35,8 +35,9 @@ If a thin recipe is found:
 2. **Sanjeev Kapoor** — https://www.sanjeevkapoor.com/Recipe/ (first fallback)
 3. **Hebbar's Kitchen** — https://hebbarskitchen.com/ (second fallback)
 4. **Aruna Vijay** — https://www.instagram.com/arunavijaymasterchef/ (@arunavijaymasterchef on Instagram)
+5. **Second Nature** — https://www.secondnature.io/guides/recipes/ (added 2026-12-15, the catalogue is expanding beyond Indian). Never publish a photo that shows the Second Nature name or logo: leave `cover_image_url` NULL instead of cropping it.
 
-**Rule:** If a recipe can't be found on any of these 4 sources → **delete it from the DB.**
+**Rule:** If a recipe can't be found on any of these sources → **delete it from the DB.**
 
 **Exempt:** rows with `source_kind = 'user_import'` are user-submitted via the in-app link import. They come from any site or video, so the approved-source rule does not apply to them. The automatic reviewer (`ahaara-import-review`, in `worker/`) decides whether each one is published, and Divyam can override it from the Admin tab or with `ahaara-import-review unpublish <slug>`. Never delete them or flag them as unlisted or thin from this audit. Every recipe query below filters them out with `source_kind=eq.curated` (SQL: `AND source_kind = 'curated'`); keep that filter in any query you add.
 
@@ -195,6 +196,7 @@ For each recipe, search in source priority order. Due to rate limiting (1 req/se
 web_search: site:ranveerbrar.com <recipe name> recipe
 web_search: site:sanjeevkapoor.com <recipe name> recipe
 web_search: site:hebbarskitchen.com <recipe name> recipe
+web_search: site:secondnature.io <recipe name> recipe
 web_search: site:instagram.com arunavijaymasterchef <recipe name>
 ```
 
@@ -218,7 +220,7 @@ Recipe audit results:
 - Soft Idli → hebbarskitchen.com
 ...
 
-❌ DELETE — Unlisted source (not on Ranveer / Sanjeev Kapoor / Hebbar's):
+❌ DELETE — Unlisted source (not on any approved source):
 - Shukto (was: bongeats.com)
 - Undhiyu (was: archanaskitchen.com)
 
@@ -317,7 +319,7 @@ Deleted (2):
 - Undhiyu (was sourced from archanaskitchen.com)
 
 Kept (106):
-- All verified against Ranveer Brar / Sanjeev Kapoor / Hebbar's Kitchen
+- All verified against the approved sources
 
 Seed files removed. DB is clean.
 ```
@@ -329,7 +331,7 @@ Seed files removed. DB is clean.
 If Divyam provides a list of recipes to add (not just audit), use this skill alongside `ranveer-recipe-import`:
 
 1. For each recipe: search Ranveer Brar first
-2. If not found: try Sanjeev Kapoor, then Hebbar's Kitchen
+2. If not found: try Sanjeev Kapoor, then Hebbar's Kitchen; for non-Indian dishes, Second Nature
 3. If found nowhere: **skip and report** (do not import from unlisted sources)
 4. Import found recipes one-by-one using the `ranveer-recipe-import` skill workflow
 5. After batch completes, report: ✅ imported / ❌ skipped (not found)

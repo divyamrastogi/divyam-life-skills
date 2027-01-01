@@ -68,9 +68,11 @@ def cmd_send(to, subject, body, attach=None):
     s.login(USER, getpwd()); s.send_message(m); s.quit()
     print(f"SENT → {to} | {subject}" + (f" | attachments: {attach}" if attach else ""))
 
-def cmd_draft(to, subject, body, attach=None):
+def cmd_draft(to, subject, body, attach=None, cc=None):
     m = connect()
     msg = EmailMessage(); msg["From"] = USER; msg["To"] = to; msg["Subject"] = subject
+    if cc:
+        msg["Cc"] = cc
     msg.set_content(body)
     if attach:
         for path in attach.split(","):
@@ -109,6 +111,6 @@ if __name__ == "__main__":
     elif cmd == "read": cmd_read(sys.argv[2])
     elif cmd == "markread": cmd_markread(sys.argv[2])
     elif cmd == "send": cmd_send(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5] if len(sys.argv) > 5 else None)
-    elif cmd == "draft": cmd_draft(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5] if len(sys.argv) > 5 else None)
+    elif cmd == "draft": cmd_draft(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5] if len(sys.argv) > 5 else None, sys.argv[6] if len(sys.argv) > 6 else None)
     elif cmd == "draftlink": cmd_draftlink(sys.argv[2])
     else: print("usage: mail.py list [query] [n] [mailbox=INBOX|sent] | read <uid> | send <to> <subject> <body> [attachments-csv] | draft <to> <subject> <body> [attachments-csv] | draftlink <subject-query>")
